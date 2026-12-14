@@ -277,6 +277,6 @@ the same `mail()` call on either provider.
 API keys, past broadcasts and the suppression list.
 
 **Postboi doesn't have yet:** SDKs in languages other than TypeScript (anything else talks
-to the [REST API](/rest-api)), an SMTP relay for sending into Postboi, and dedicated IPs.
+to the [REST API](/rest-api) or sends over [SMTP](/smtp)), and dedicated IPs.
 If you depend on one of those, keep Resend as your provider and use step 1 alone. The
 [comparison](/compare) has the rest.

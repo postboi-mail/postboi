@@ -1,0 +1,105 @@
+---
+title: SMTP
+name: SMTP
+description: Send into Postboi over SMTP, from software that can't call an API: host, port, and an API key as the password.
+category: Reference
+---
+
+Some software can only send email through an SMTP server: a CMS, a self-hosted app, an
+identity provider's "custom SMTP" settings. Point it at Postboi's relay and each message
+becomes an ordinary Postboi send, with the same logs, limits and webhooks as one made
+through `mail()` or the [REST API](/rest-api).
+
+The relay is in **beta**. It runs on a single host in London, apart from the rest of
+Postboi.
+
+| Setting    | Value                                      |
+| ---------- | ------------------------------------------ |
+| Host       | `smtp.postboi.app`                         |
+| Port       | `587` with STARTTLS, or `465` with TLS     |
+| Username   | anything (it isn't checked)                |
+| Password   | an API key from **Dashboard → Keys**       |
+| Encryption | required: login is refused on a plain connection |
+
+Use a server key. A key scoped to client-side use is refused, as it is on `/v1/send`.
+
+## Trying it
+
+```bash
+printf 'From: <you@send.postboi.email>\r\nTo: <ada@example.com>\r\nSubject: Hello\r\n\r\nSent over SMTP.\r\n' |
+	curl --ssl-reqd --url smtp://smtp.postboi.app:587 \
+		--user "postboi:$POSTBOI_TOKEN" \
+		--mail-from you@send.postboi.email --mail-rcpt ada@example.com -T -
+```
+
+From nodemailer, or anything else that takes SMTP settings:
+
+```ts
+import { createTransport } from "nodemailer"
+
+const transport = createTransport({
+	host: "smtp.postboi.app",
+	port: 587,
+	auth: { user: "postboi", pass: process.env.POSTBOI_TOKEN },
+})
+
+await transport.sendMail({
+	from: "you@send.postboi.email",
+	to: "ada@example.com",
+	subject: "Hello",
+	html: "<p>Sent over SMTP.</p>",
+})
+```
+
+If your code can call `mail()`, do that instead: it's typed, it retries safely, and it
+has options SMTP can't carry.
+
+## What a message becomes
+
+| In the message                         | In the send                                   |
+| -------------------------------------- | --------------------------------------------- |
+| `From` header                          | `from` (your account's shared address when absent) |
+| Envelope recipients named in `To`/`Cc` | `to` and `cc`                                 |
+| Envelope recipients in neither         | `bcc`                                         |
+| `Reply-To`                             | `reply_to`                                    |
+| `Subject`, HTML and text parts         | `subject`, `html`, `text`                     |
+| Attachments                            | `attachments`                                 |
+
+`In-Reply-To`, `References`, `List-Id`, `List-Unsubscribe`, `List-Unsubscribe-Post`,
+`Precedence`, `Auto-Submitted` and your own `X-` headers are carried over, up to 15 in
+all. Everything else in the headers describes the hop into the relay and is dropped.
+
+`from` follows the same rules as any send: an address on a domain you've verified, or
+your account's shared address.
+
+## Limits
+
+- **10 MB** a message, as it arrives (an attachment counts for a third more than its
+  size on disk).
+- **50 recipients** a message, across To, Cc and Bcc.
+- Your plan's sending limits apply as they do everywhere else. The relay adds none.
+- Tracking, letterhead and the rest take your account's defaults. There's no way to
+  set them for one message.
+
+## What SMTP can't do here
+
+- **Inline images.** An image referenced by `cid:` arrives as an ordinary attachment,
+  so the HTML shows a broken image. Link to a hosted image instead.
+- **Blind copies with no `To`.** A message for several recipients where none is in
+  `To` is refused.
+- **Safe retries.** The relay sends no idempotency key, so a client that retries after
+  a timeout can send twice.
+- **Scheduling, tags and per-message options.** Use `mail()` or the REST API.
+
+## Replies you might see
+
+| Reply | Meaning                                                               |
+| ----- | --------------------------------------------------------------------- |
+| `250` | Queued. The reply ends with the message id                            |
+| `451` | Try again: a rate or daily limit, or Postboi didn't answer in time    |
+| `530` | Log in first                                                          |
+| `535` | The key is wrong or revoked                                           |
+| `538` | Login attempted without encryption                                    |
+| `550` | Refused: the `from` address, a suspended account, or the monthly limit |
+| `552` | The message is over 10 MB                                             |
+| `554` | The message couldn't be read, or the send failed                      |
