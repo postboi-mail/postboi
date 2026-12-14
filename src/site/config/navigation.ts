@@ -119,6 +119,7 @@ export const contentSections: ContentSectionConfig[] = [
 				items: [
 					{ slug: "api", name: "API reference" },
 					{ slug: "rest-api", name: "REST API" },
+					{ slug: "smtp", name: "SMTP" },
 					{ slug: "cli", name: "CLI" },
 				],
 			},
