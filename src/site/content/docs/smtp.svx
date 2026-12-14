@@ -10,8 +10,7 @@ identity provider's "custom SMTP" settings. Point it at Postboi's relay and each
 becomes an ordinary Postboi send, with the same logs, limits and webhooks as one made
 through `mail()` or the [REST API](/rest-api).
 
-The relay is in **beta**. It runs on a single host in London, apart from the rest of
-Postboi.
+The relay runs on a single host in London, apart from the rest of Postboi.
 
 | Setting    | Value                                      |
 | ---------- | ------------------------------------------ |
